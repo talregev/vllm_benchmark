@@ -42,7 +42,7 @@ jobs:
           - os: ubuntu-latest
             backend: lerobot-smolvla
             group: vla
-            model: lerobot/smolvla_base
+            model: HuggingFaceVLA/smolvla_libero
           - os: ubuntu-latest
             backend: vllm-openvino
             group: docker
@@ -114,8 +114,6 @@ jobs:
             --env.task=libero_object \
             --eval.n_episodes=1 \
             --eval.batch_size=1 \
-            --policy.input_features='{"observation.images.image":  {"type":"VISUAL","shape":[3,256,256]}, "observation.images.image2": {"type":"VISUAL","shape":[3,256,256]}}' \
-            --policy.output_features='{"action":{"type":"ACTION","shape":[7]}}' \
             --output_dir="vla-results/${MODEL_SLUG}"
 
       - name: Install deps llama.cpp-mkl
@@ -412,7 +410,8 @@ jobs:
             --verbosity=DEBUG \
             --tasks docvqa \
             --model openai_compatible \
-            --model_args model_version=${MODEL_ID},max_tokens=64 \
+            --model_args "model_version=${MODEL_ID}" \
+            --gen_kwargs max_new_tokens=64 \
             --num_fewshot 0 \
             --batch_size 1 \
             --limit 1 \
@@ -432,7 +431,8 @@ jobs:
             --verbosity=DEBUG \
             --tasks gsm8k_cot \
             --model openai_compatible \
-            --model_args model_version=${MODEL_ID},max_tokens=64 \
+            --model_args "model_version=${MODEL_ID}" \
+            --gen_kwargs max_new_tokens=64 \
             --num_fewshot 0 \
             --batch_size 1 \
             --limit 10 \

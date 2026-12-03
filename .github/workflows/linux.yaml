@@ -64,6 +64,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Inspect runner compute hardware
+        shell: bash
+        run: |
+          printf '### Runner compute hardware\n\n```text\n' >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/check_compute.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
+
       - name: Write model slug to env
         shell: bash
         run: |
@@ -318,7 +325,7 @@ jobs:
         if: ${{ matrix.backend == 'cpu' }}
         env:
           HUGGING_FACE_HUB_TOKEN: ${{ secrets.HUGGING_FACE_HUB_TOKEN }}
-        shell: bashh
+        shell: bash
         run: |
           docker run -d \
             --name llm-server \
@@ -537,12 +544,6 @@ jobs:
           find benchmark-results -maxdepth 1 -type f -regex '.*/[0-9]+\.json' -delete
           echo Files in benchmark-results folder:
           ls benchmark-results
-
-      - name: Show CPU info
-        shell: bash
-        run: |
-          echo nproc: $(nproc)
-          lscpu
 
       - name: Show GuideLLM help
         if: ${{ matrix.group != 'vla' }}

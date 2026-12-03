@@ -116,7 +116,7 @@ jobs:
             --eval.batch_size=1 \
             --policy.input_features='{"observation.images.image":  {"type":"VISUAL","shape":[3,256,256]}, "observation.images.image2": {"type":"VISUAL","shape":[3,256,256]}}' \
             --policy.output_features='{"action":{"type":"ACTION","shape":[7]}}' \
-            --output vla-results/${MODEL_SLUG}.json
+            --output_dir="vla-results/${MODEL_SLUG}"
 
       - name: Install deps llama.cpp-mkl
         if: ${{ matrix.backend == 'llama.cpp-mkl' }}

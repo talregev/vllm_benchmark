@@ -1,0 +1,2 @@
+# This release provides the benchmark CLI and JSON schema used by the report script.
+guidellm==0.3.0

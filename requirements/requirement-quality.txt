@@ -1,0 +1,6 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+lm-eval[openai,api]
+unitxt
+lmms-eval
+# lmms-eval uses filelock._api, which was removed in filelock 4.3.
+filelock<4.3

@@ -71,6 +71,11 @@ jobs:
           bash scripts/check_compute.sh | tee -a "$GITHUB_STEP_SUMMARY"
           printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
       - name: Write model slug to env
         shell: bash
         run: |
@@ -88,7 +93,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libegl1 libgles2 libgbm1
 
-          pip install -r requirements/vla.txt
+          python -m pip install -r requirements/vla.txt
 
       - name: Help for lerobot/smolvla
         if: ${{ matrix.backend == 'lerobot-smolvla' }}
@@ -209,8 +214,8 @@ jobs:
         run: |
           cd llama.cpp
           # from inside llama.cpp/
-          pip install -r requirements/requirements-convert_hf_to_gguf.txt
-          python3 convert_hf_to_gguf.py \
+          python -m pip install -r requirements/requirements-convert_hf_to_gguf.txt
+          python convert_hf_to_gguf.py \
             --remote \
             --outtype f16 \
             --outfile models/${MODEL_SLUG}-f16.gguf \
@@ -222,7 +227,7 @@ jobs:
 
           if [[ "$MEDIA" == *image* ]]; then
             # projector (mmproj) — separate run
-            python3 convert_hf_to_gguf.py \
+            python convert_hf_to_gguf.py \
               --remote \
               --outtype f16 \
               --mmproj \
@@ -347,7 +352,7 @@ jobs:
         if: ${{ matrix.group != 'vla' }}
         shell: bash
         run: |
-          pip install -r requirements/requirement-quality.txt
+          python -m pip install -r requirements/requirement-quality.txt
 
       - name: Run smoke test
         if: ${{ matrix.group != 'vla' }}
@@ -533,8 +538,8 @@ jobs:
         if: ${{ matrix.group != 'vla' }}
         shell: bash
         run: |
-          pip install -r requirements/requirement-benchmark.txt
-          pip install -r requirements/requirement-reports.txt
+          python -m pip install -r requirements/requirement-benchmark.txt
+          python -m pip install -r requirements/requirement-reports.txt
 
       - name: Delete official benchmark-results json files
         if: ${{ matrix.group != 'vla' }}

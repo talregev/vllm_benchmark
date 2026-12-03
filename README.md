@@ -61,7 +61,7 @@ For Guidellm I set prompt_tokens=128 and output_tokens=64 so four parallel reque
 
 ### Install guidellm
 ```bash
-pip install guidellm
+pip install -r requirements/requirement-benchmark.txt
 ```
 ### Run benchmark
 ```bash
@@ -91,7 +91,7 @@ Raw json results are store in benchmark-results folder
 ## Part 3: Visualize and Analyze the Results
 
 ### Throughput
-Throughput (tokens/sec) vs. number of concurrent requests:
+Output throughput (tokens/sec) vs. number of concurrent requests:
 ![throughput vs. number of concurrent requests](./reports/throughput.png)
 
 ### Time-to-first-token 
@@ -104,24 +104,16 @@ Inter token latency (ms) vs. number of concurrent requests:
 
 ### End-to-End latency
 End-to-End latency (ms) vs. number of concurrent requests:
-![inter token latency vs. number of concurrent requests](./reports/e2e_ms.png)
+![end-to-end latency vs. number of concurrent requests](./reports/e2e_ms.png)
 
 ### Analysis
-The results show classic saturation. Throughput climbs as concurrency increases until four concurrent jobs, which matches the server’s parallel capacity on this machine. Beyond that point (six and eight) throughput flattens or dips slightly because requests are now competing for the same cores, causing contention and context switching rather than true parallel work. In parallel, time-to-first-token rises steadily with concurrency because later requests wait in the queue while earlier ones complete. once the system is saturated, each extra request adds wait time without adding useful compute.
+Across the saved runs, output throughput rose from 17.84 tokens/s at concurrency one to 19.73 at four, then fell to about 17.3 at six and eight. Mean time to first token rose from 1.66 seconds at concurrency one to 5.32 seconds at four and 16.14 seconds at eight. The small throughput gain comes with a substantial latency cost.
 
-Where do you observe performance bottlenecks?
-On throughput, the bottleneck appears at 4 concurrent jobs. This matches the server configuration, which was set to handle 4 parallel jobs, so the leveling off in tokens per second is an expected outcome. Beyond this point, adding more jobs does not increase throughput since the server cannot process more jobs in parallel.
-On latency, the results show that TTFT increases sharply once the load exceeds 8 concurrent jobs. This suggests that the batch size setting is contributing to additional queuing delay. In llama.cpp, the --batch-size parameter defines how many tokens are processed in a single step. Reducing this value allows requests to start sooner, which helps keep latency under control. The trade-off is that smaller batch sizes limit throughput, so the optimization is about finding the right balance between responsiveness and sustained performance.
-
-
-What is one potential optimization you would explore next to improve
-performance?
-
-Another optimization I can suggest is switching from 4-bit to 5-bit quantization (use a q5_k_m GGUF instead of q4_k_m). On CPU, some kernels pack and vectorize 5-bit weights more efficiently than 4-bit, so even though the model is slightly larger in memory, per-token compute can be smoother with fewer de-quantization stalls. The result is often higher sustained tokens/sec and more stable TTFT at moderate concurrency. I’m choosing this because your VM has enough RAM to absorb the ~20–30% size increase, while your current bottlenecks are uneven throughput and TTFT spikes under load.
+Throughput peaks at the configured four parallel slots. The increase in time to first token above that point is consistent with queueing. I would test two and four parallel slots at the same CPU thread count and per-slot context size, then compare output throughput and p95 time to first token across repeated runs.
 
 ### Reports tools to install
 ```bash
-pip install pandas seaborn matplotlib
+pip install -r requirements/requirement-reports.txt
 ```
 
 ### Code to generate reports

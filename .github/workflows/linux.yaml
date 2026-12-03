@@ -356,9 +356,12 @@ jobs:
         if: ${{ matrix.group != 'vla' }}
         shell: bash
         run: |
-          # Wait until the server is ready, then run a curl test
-          until curl -sf http://localhost:8000/health >/dev/null; do
-            echo -n .
+          ready_deadline=$((SECONDS + 120))
+          until curl --fail --silent --max-time 5 http://localhost:8000/health >/dev/null; do
+            if (( SECONDS >= ready_deadline )); then
+              echo "::error::Inference server did not become ready at http://localhost:8000/health."
+              exit 1
+            fi
             sleep 2
           done
           echo " READY"
@@ -367,7 +370,7 @@ jobs:
           fi
 
           echo old api result - for guidellm:
-          curl -s http://localhost:8000/v1/completions \
+          curl --fail-with-body --silent --show-error --max-time 120 http://localhost:8000/v1/completions \
             --header 'Content-Type: application/json' \
             --data "{
               \"model\": \"${MODEL_ID}\",
@@ -378,7 +381,7 @@ jobs:
           echo " "
           echo " "
           echo new api reslut:
-          curl -s http://localhost:8000/v1/chat/completions \
+          curl --fail-with-body --silent --show-error --max-time 120 http://localhost:8000/v1/chat/completions \
             --header 'Content-Type: application/json' \
             --data "{
               \"model\": \"${MODEL_ID}\",
@@ -427,9 +430,13 @@ jobs:
         run: |
           export OPENAI_BASE_URL=http://localhost:8000/v1/
           export OPENAI_API_KEY=EMPTY
+          # Keep the built-in task settings and use the canonical dataset ID.
+          builtin_task=$(python -c 'from importlib.resources import files; print(files("lmms_eval").joinpath("tasks/gsm8k/gsm8k-cot.yaml"))')
+          task_config="$RUNNER_TEMP/gsm8k-cot.yaml"
+          printf 'include: "%s"\ndataset_path: openai/gsm8k\n' "$builtin_task" > "$task_config"
           python -m lmms_eval \
             --verbosity=DEBUG \
-            --tasks gsm8k_cot \
+            --tasks "$task_config" \
             --model openai_compatible \
             --model_args "model_version=${MODEL_ID}" \
             --gen_kwargs max_new_tokens=64 \
@@ -439,23 +446,12 @@ jobs:
             --log_samples \
             --output_path lmms-results/
 
-      - name: Show help and all quility tests names.
+      - name: List lm-eval task groups and tasks
         if: ${{ matrix.group != 'vla' }}
         shell: bash
         run: |
-          echo help:
-          lm_eval \
-            --help
-
-          echo " "
-          echo list_groups:
-          lm_eval \
-            --tasks list_groups
-
-          echo " "
-          echo task list
-          lm_eval \
-            --tasks list
+          lm_eval ls groups
+          lm_eval ls tasks
 
       - name: Run Code generation test
         if: ${{ matrix.group != 'vla' }}
@@ -541,15 +537,6 @@ jobs:
           python -m pip install -r requirements/requirement-benchmark.txt
           python -m pip install -r requirements/requirement-reports.txt
 
-      - name: Delete official benchmark-results json files
-        if: ${{ matrix.group != 'vla' }}
-        shell: bash
-        run: |
-          find benchmark-results -maxdepth 1 -type f -regex '.*/[0-9]+\.json' -print
-          find benchmark-results -maxdepth 1 -type f -regex '.*/[0-9]+\.json' -delete
-          echo Files in benchmark-results folder:
-          ls benchmark-results
-
       - name: Show GuideLLM help
         if: ${{ matrix.group != 'vla' }}
         shell: bash
@@ -564,6 +551,8 @@ jobs:
         env:
           HUGGING_FACE_HUB_TOKEN: ${{ secrets.HUGGING_FACE_HUB_TOKEN }}
         run: |
+          benchmark_dir="$RUNNER_TEMP/benchmark-results"
+          mkdir -p "$benchmark_dir"
           echo " "
           echo Starting Benchmarking:
           for i in 1 2 4 6 8; do
@@ -575,7 +564,7 @@ jobs:
               --rate $i \
               --max-requests 24 \
               --data "prompt_tokens=128,output_tokens=64" \
-              --output-path "./benchmark-results/guidellm-$i.json"
+              --output-path "$benchmark_dir/guidellm-$i.json"
             end=$(date +%s)
             elapsed=$(( end - start ))
             echo Benchmarking concurrency $i Finished
@@ -584,16 +573,18 @@ jobs:
           done
 
       - name: Files in benchmark-results folder
+        if: ${{ matrix.group != 'vla' }}
         shell: bash
         run: |
-          ls benchmark-results
+          ls "$RUNNER_TEMP/benchmark-results"
 
       - name: Create reports
         if: ${{ matrix.group != 'vla' }}
         shell: bash
         run: |
-          echo Start reports
-          python scripts/create_reports.py
+          python scripts/create_reports.py \
+            --input-dir "$RUNNER_TEMP/benchmark-results" \
+            --output-dir "$RUNNER_TEMP/reports"
 
       - name: Upload benchmark and reports
         if: ${{ matrix.group != 'vla' }}
@@ -601,5 +592,5 @@ jobs:
         with:
           name: linux_logs_${{ env.MODEL_SLUG }}_${{ matrix.backend }}_${{ github.event.pull_request.head.sha }}
           path: |
-            benchmark-results/*.json
-            reports/*.png
+            ${{ runner.temp }}/benchmark-results/*.json
+            ${{ runner.temp }}/reports/*.png
